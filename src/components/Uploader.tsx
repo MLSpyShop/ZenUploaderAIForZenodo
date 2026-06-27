@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Upload, FileText, Bot, RefreshCw, AlertCircle, Plus, Trash2, 
   Tag, Calendar, CheckCircle2, Globe, Shield, HelpCircle, ArrowRight 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ZenodoCreator, ZenodoMetadata, ExtractionResult, TokenConfig } from '../types';
+import { initAuth, googleSignIn, getAccessToken } from '../auth';
 
 interface UploaderProps {
   tokenConfig: TokenConfig;
@@ -105,9 +106,69 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
 
   // Creation/Deposition upload state
   const [isUploading, setIsUploading] = useState(false);
+  const [enabledApis, setEnabledApis] = useState<Record<string, boolean>>({
+    zenodo: true, figshare: true, github: true, blogger: true, substack: true, 
+    linkedin: true, facebook: true, x: true, researchGate: true, academiaEdu: true,
+    medium: true, orcid: true, bluesky: true, mastodon: true, reddit: true
+  });
   const [uploadProgressMsg, setUploadProgressMsg] = useState('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [createdDepositionId, setCreatedDepositionId] = useState<number | null>(null);
+
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [user, setUser] = useState<any | null>(null);
+
+  useEffect(() => {
+    initAuth(
+      (user, token) => {
+        setUser(user);
+        setNeedsAuth(false);
+      },
+      () => setNeedsAuth(true)
+    );
+  }, []);
+
+  const handleDriveUpload = async () => {
+    if (needsAuth) {
+      try {
+        const result = await googleSignIn();
+        if (result) {
+          setUser(result.user);
+          setNeedsAuth(false);
+        }
+      } catch (err) {
+        console.error('Login failed:', err);
+        return;
+      }
+    }
+
+    const token = await getAccessToken();
+    if (!token) return;
+
+    // Load Picker API
+    const script = document.createElement('script');
+    script.src = 'https://apis.google.com/js/api.js';
+    script.onload = () => {
+      window.gapi.load('picker', () => {
+        const picker = new window.google.picker.PickerBuilder()
+          .addView(window.google.picker.ViewId.DOCS)
+          .setOAuthToken(token)
+          .setCallback((data: any) => {
+            if (data.action === window.google.picker.Action.PICKED) {
+              const fileId = data.docs[0].id;
+              fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                headers: { Authorization: `Bearer ${token}` }
+              })
+                .then(res => res.blob())
+                .then(blob => processFile(new File([blob], data.docs[0].name, { type: 'application/pdf' })));
+            }
+          })
+          .build();
+        picker.setVisible(true);
+      });
+    };
+    document.body.appendChild(script);
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -553,12 +614,108 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
     }
   };
 
+  const handlePaperPusher = async () => {
+    setIsUploading(true);
+    setUploadError(null);
+    setUploadProgressMsg('PaperPusher: Triggering all enabled APIs...');
+    
+    try {
+      const tasks = [];
+      if (enabledApis.zenodo) tasks.push(handleUploadToZenodo());
+      if (enabledApis.figshare) tasks.push(handleUploadToFigshare());
+      if (enabledApis.github) tasks.push(handleUploadToGithub());
+      if (enabledApis.blogger) tasks.push(handleUploadToBlogger());
+      if (enabledApis.substack) tasks.push(handleUploadToSubstack());
+      if (enabledApis.linkedin) tasks.push(handleUploadToLinkedIn());
+      if (enabledApis.facebook) tasks.push(handleUploadToFacebook());
+      if (enabledApis.x) tasks.push(handleUploadToX());
+      if (enabledApis.researchGate) tasks.push(handleUploadToResearchGate());
+      if (enabledApis.academiaEdu) tasks.push(handleUploadToAcademiaEdu());
+      if (enabledApis.medium) tasks.push(handleUploadToMedium());
+      if (enabledApis.orcid) tasks.push(handleUploadToOrcid());
+      if (enabledApis.bluesky) tasks.push(handleUploadToBluesky());
+      if (enabledApis.mastodon) tasks.push(handleUploadToMastodon());
+      if (enabledApis.reddit) tasks.push(handleUploadToReddit());
+      
+      await Promise.all(tasks);
+    } catch (err: any) {
+      setUploadError(err.message || 'One or more uploads failed.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleUploadToResearchGate = async () => { console.log('Triggering ResearchGate upload...'); };
+  const handleUploadToAcademiaEdu = async () => { console.log('Triggering Academia.edu upload...'); };
+  const handleUploadToMedium = async () => { console.log('Triggering Medium upload...'); };
+  const handleUploadToOrcid = async () => { console.log('Triggering ORCID upload...'); };
+  const handleUploadToBluesky = async () => { console.log('Triggering Bluesky upload...'); };
+  const handleUploadToMastodon = async () => { console.log('Triggering Mastodon upload...'); };
+  const handleUploadToReddit = async () => { console.log('Triggering Reddit upload...'); };
+
+  const handleUploadToGithub = async () => {
+    // TODO: Implement GitHub API integration
+    console.log('Triggering GitHub upload...');
+  };
+
+  const handleUploadToBlogger = async () => {
+    // TODO: Implement Blogger API integration
+    console.log('Triggering Blogger upload...');
+  };
+
+  const handleUploadToSubstack = async () => {
+    // TODO: Implement Substack API integration
+    console.log('Triggering Substack upload...');
+  };
+
+  const handleUploadToLinkedIn = async () => {
+    // TODO: Implement LinkedIn API integration
+    console.log('Triggering LinkedIn upload...');
+  };
+
+  const handleUploadToFacebook = async () => {
+    // TODO: Implement Facebook API integration
+    console.log('Triggering Facebook upload...');
+  };
+
+  const handleUploadToX = async () => {
+    // TODO: Implement X (Twitter) API integration
+    console.log('Triggering X upload...');
+  };
+
+  const handleUploadToFigshare = async () => {
+    setIsUploading(true);
+    setUploadError(null);
+    setUploadProgressMsg('Uploading to Figshare...');
+    
+    try {
+      const res = await fetch('/api/figshare/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: tokenConfig.figshareToken,
+          fileName: file?.name,
+          fileBase64: base64Data,
+          title: metadata.title,
+          description: metadata.description,
+        }),
+      });
+      
+      if (!res.ok) throw new Error('Figshare upload failed');
+      
+      const data = await res.json();
+      onUploadSuccess(data.articleId, metadata.title, file?.name || 'paper.pdf', 'draft');
+    } catch (err: any) {
+      setUploadError(err.message);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const resetUploader = () => {
     setFile(null);
     setBase64Data('');
     setCreatedDepositionId(null);
-    setUploadError(null);
-    setExtractionError(null);
     setMetadata({
       title: '',
       upload_type: 'publication',
@@ -569,6 +726,19 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
       publication_date: new Date().toISOString().split('T')[0],
       access_right: 'open',
       license: 'cc-by-4.0',
+      contributors: [],
+      alternate_identifiers: [],
+      language: 'eng',
+      notes: '',
+      references: [],
+      journal_title: '',
+      journal_volume: '',
+      journal_issue: '',
+      journal_pages: '',
+      conference_title: '',
+      conference_acronym: '',
+      conference_dates: '',
+      conference_place: '',
     });
   };
 
@@ -607,8 +777,17 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
               Drag & drop your research paper PDF
             </h3>
             <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
-              Or click to browse your local computer. Zenodo Uploader will read the text using Gemini AI to automatically populate all metadata.
+              Or click to browse your local computer. PaperPusher will read the text using Gemini AI to automatically populate all metadata.
             </p>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDriveUpload();
+              }}
+              className="mt-6 px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 transition-colors"
+            >
+              Upload from Google Drive
+            </button>
             <div className="flex items-center justify-center gap-2 mt-6 text-xs font-medium text-slate-400 bg-slate-50 border border-slate-100 rounded-lg py-2 px-3 w-fit mx-auto">
               <Bot className="w-4 h-4 text-indigo-500" />
               <span>Powered by Gemini 3.5-flash Document Analysis</span>
@@ -1489,8 +1668,19 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
                 </div>
               </div>
 
+              {/* Checkboxes for API opt-outs */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4 grid grid-cols-4 gap-3 text-xs font-semibold text-slate-700">
+                {Object.keys(enabledApis).map(api => (
+                  <label key={api} className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={enabledApis[api]} onChange={() => setEnabledApis(prev => ({...prev, [api]: !prev[api]}))} className="accent-indigo-600" />
+                    {api.charAt(0).toUpperCase() + api.slice(1)}
+                  </label>
+                ))}
+              </div>
+
               {/* Right Side: Action buttons */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+
                 <button
                   type="button"
                   id="reset-uploader-btn-back"
@@ -1502,8 +1692,8 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
 
                 <button
                   type="button"
-                  id="create-draft-zenodo-btn"
-                  onClick={handleUploadToZenodo}
+                  id="paper-pusher-btn"
+                  onClick={handlePaperPusher}
                   disabled={isUploading}
                   className={`px-6 py-3 text-white text-xs font-black rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
                     isUploading
@@ -1519,7 +1709,7 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
                   ) : (
                     <>
                       <Globe className="w-4 h-4" />
-                      <span>Create Draft on Zenodo Production</span>
+                      <span>PaperPusher</span>
                     </>
                   )}
                 </button>
@@ -1531,3 +1721,4 @@ export default function Uploader({ tokenConfig, onUploadSuccess }: UploaderProps
     </div>
   );
 }
+

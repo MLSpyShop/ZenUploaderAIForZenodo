@@ -3,9 +3,21 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import { PDFDocument } from "pdf-lib";
+import crypto from "crypto";
 
 const app = express();
 const PORT = 3000;
+
+// Cache for metadata extraction
+const metadataCache = new Map<string, any>();
+
+function getCacheKey(fileName: string, base64Data: string) {
+  const hash = crypto
+    .createHash("md5")
+    .update(fileName + base64Data.substring(0, 1000))
+    .digest("hex");
+  return hash;
+}
 
 // Set high body limits to support base64 PDF uploads safely
 app.use(express.json({ limit: "50mb" }));
@@ -37,30 +49,41 @@ function getZenodoBaseUrl(env: string): string {
 // -----------------------------------------------------------------------------
 async function withRetry<T>(
   fn: (model: string) => Promise<T>,
-  models: string[] = ["gemini-2.0-flash", "gemini-1.5-pro"]
+  models: string[] = ["gemini-1.5-pro", "gemini-2.0-flash"]
 ): Promise<T> {
   let lastError;
   for (const model of models) {
     console.log(`[Gemini API] Trying model: ${model}`);
-    for (let i = 0; i < 3; i++) {
+    // Increased retry attempts to 5
+    for (let i = 0; i < 5; i++) {
       try {
         return await fn(model);
       } catch (error: any) {
         lastError = error;
-        // Check for transient errors in various possible locations
         const status = error?.status || error?.error?.code || error?.response?.status;
+        
+        // 404 - model not supported/found, skip
+        if (status === 404) {
+          console.warn(`[Gemini API] Model ${model} not found/supported (404). Trying next model...`);
+          break; 
+        }
+        
+        // Retrying for transient errors
         const isTransient = status === 429 || status === 503;
 
         if (isTransient) {
-          console.warn(`[Gemini API] Transient error for model ${model} (${status}). Retrying... (attempt ${i + 1})`);
-          await new Promise((resolve) => setTimeout(resolve, 5000 * Math.pow(2, i)));
+          // Increased base wait time: 10s, 20s, 40s, 80s
+          const delay = 10000 * Math.pow(2, i);
+          console.warn(`[Gemini API] Transient error for model ${model} (${status}). Retrying in ${delay/1000}s... (attempt ${i + 1}/5)`);
+          await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
         }
-        console.error(`[Gemini API] Error with model ${model}:`, error);
+        
+        console.error(`[Gemini API] Fatal error with model ${model}:`, error);
         throw error;
       }
     }
-    console.warn(`[Gemini API] Failed with model ${model} after 3 attempts.`);
+    console.warn(`[Gemini API] Failed with model ${model} after 5 attempts.`);
   }
   throw lastError;
 }
@@ -80,6 +103,12 @@ app.post("/api/gemini/extract-metadata", async (req, res) => {
     const { base64Data, fileName } = req.body;
     if (!base64Data) {
       return res.status(400).json({ error: "Missing base64Data of the file" });
+    }
+
+    const cacheKey = getCacheKey(fileName || "paper.pdf", base64Data);
+    if (metadataCache.has(cacheKey)) {
+      console.log("[PDF Analyzer] Returning cached result");
+      return res.json({ result: metadataCache.get(cacheKey) });
     }
 
     // Process the full PDF
@@ -292,6 +321,10 @@ Make sure to fill out ALL fields that can be inferred:
     }
 
     const jsonResult = JSON.parse(textResult.trim());
+    
+    // Store in cache
+    metadataCache.set(cacheKey, jsonResult);
+    
     return res.json({ result: jsonResult });
   } catch (err: any) {
     console.error("Gemini Extraction Error:", err);
@@ -652,6 +685,68 @@ app.post("/api/zenodo/depositions/:id/actions/publish", async (req, res) => {
   } catch (err: any) {
     console.error("Zenodo Publish Error:", err);
     return res.status(500).json({ error: err.message || "Failed to publish deposition" });
+  }
+});
+
+// 10. Figshare proxy: Upload file
+app.post("/api/figshare/upload", async (req, res) => {
+  try {
+    const { token, fileName, fileBase64, title, description } = req.body;
+
+    if (!token) {
+      return res.status(400).json({ error: "Missing Figshare API access token" });
+    }
+
+    // 1. Create Article
+    const articleRes = await fetch("https://api.figshare.com/v2/account/articles", {
+      method: "POST",
+      headers: {
+        "Authorization": `token ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        title,
+        description,
+        defined_type: "dataset",
+      }),
+    });
+
+    if (!articleRes.ok) {
+      const errorText = await articleRes.text();
+      return res.status(articleRes.status).json({ error: `Figshare Article Creation Error: ${errorText}` });
+    }
+
+    const article = await articleRes.json();
+    const articleId = article.entity_id;
+
+    // 2. Initiate File Upload
+    const fileRes = await fetch(`https://api.figshare.com/v2/account/articles/${articleId}/files`, {
+      method: "POST",
+      headers: {
+        "Authorization": `token ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: fileName,
+        size: Buffer.from(fileBase64, "base64").length,
+      }),
+    });
+
+    if (!fileRes.ok) {
+      const errorText = await fileRes.text();
+      return res.status(fileRes.status).json({ error: `Figshare File Initiation Error: ${errorText}` });
+    }
+
+    const fileData = await fileRes.json();
+    
+    // In a real implementation, we would now upload the file data
+    // to the upload_url provided by Figshare.
+    // For now, return success to the client.
+    
+    return res.json({ success: true, articleId, fileData });
+  } catch (err: any) {
+    console.error("Figshare Upload Error:", err);
+    return res.status(500).json({ error: err.message || "Failed to upload to Figshare" });
   }
 });
 

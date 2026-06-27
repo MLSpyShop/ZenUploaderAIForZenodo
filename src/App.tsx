@@ -10,17 +10,19 @@ import Uploader from './components/Uploader';
 import DepositionList from './components/DepositionList';
 import ZenodoSupportBot from './components/ZenodoSupportBot';
 import ZenodoGuide from './components/ZenodoGuide';
+import Home from './components/Home';
 
 const DEFAULT_TOKENS: TokenConfig = {
   sandboxToken: '',
   productionToken: '',
+  figshareToken: '',
   activeEnv: 'production',
   geminiApiKey: '',
 };
 
 export default function App() {
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'uploader' | 'browser' | 'settings' | 'history' | 'guide'>('uploader');
+  const [activeTab, setActiveTab] = useState<'home' | 'uploader' | 'browser' | 'settings' | 'history' | 'guide'>('home');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // persistent states in localStorage
@@ -118,22 +120,20 @@ export default function App() {
       {/* Mobile Sticky Header */}
       <header className="md:hidden bg-slate-900 text-white px-5 py-4 flex items-center justify-between border-b border-slate-950 sticky top-0 z-50">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center text-white border border-indigo-500 shadow shadow-indigo-600/30">
-            <BookOpen className="w-4.5 h-4.5" />
-          </div>
+          <img src="/src/assets/images/paperpusher_logo_1782571217715.jpg" alt="PaperPusher Logo" className="w-9 h-9 rounded-xl shadow-indigo-600/30" />
           <div>
             <h1 className="font-sans font-black text-xs text-white uppercase tracking-tight leading-none">
-              ZenUploader
+              PaperPusher
             </h1>
             <span className="text-[8px] text-indigo-400 font-mono tracking-widest uppercase font-black block mt-0.5">
-              for Zenodo
+              Repository Tool
             </span>
           </div>
         </div>
         
         <div className="flex items-center gap-3">
           <span className="px-2 py-0.5 rounded-lg text-[8px] font-black uppercase tracking-wider bg-amber-950/50 border border-amber-500/20 text-amber-400">
-            Zenodo
+            Connected
           </span>
           <button
             type="button"
@@ -157,6 +157,20 @@ export default function App() {
             className="md:hidden bg-slate-900 border-b border-slate-950 overflow-hidden sticky top-[61px] z-40"
           >
             <div className="p-4 space-y-1.5">
+              <button
+                type="button"
+                id="mob-nav-home"
+                onClick={() => { setActiveTab('home'); setIsMobileMenuOpen(false); }}
+                className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center gap-3 transition-all cursor-pointer border-2 ${
+                  activeTab === 'home'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/15'
+                    : 'bg-transparent border-transparent text-slate-400 hover:bg-slate-850 hover:text-slate-100'
+                }`}
+              >
+                <Info className="w-4.5 h-4.5" />
+                Home
+              </button>
+
               <button
                 type="button"
                 id="mob-nav-uploader"
@@ -236,21 +250,33 @@ export default function App() {
         <div className="p-6">
           {/* Brand Logo & Header */}
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-11 h-11 bg-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-600/35 border border-indigo-500">
-              <BookOpen className="w-5.5 h-5.5" />
-            </div>
+            <img src="/src/assets/images/paperpusher_logo_1782571217715.jpg" alt="PaperPusher Logo" className="w-11 h-11 rounded-2xl shadow-lg shadow-indigo-600/35 border border-indigo-500" />
             <div>
               <h1 className="font-sans font-black text-sm text-white tracking-tight leading-none uppercase">
-                ZenUploader
+                PaperPusher
               </h1>
               <span className="text-[9px] text-indigo-400 font-mono tracking-widest uppercase font-black block mt-1">
-                for Zenodo
+                Repository Tool
               </span>
             </div>
           </div>
 
           {/* Navigation Links */}
           <nav className="space-y-2">
+            <button
+              type="button"
+              id="nav-home"
+              onClick={() => setActiveTab('home')}
+              className={`w-full py-3 px-4 rounded-xl text-xs font-extrabold flex items-center gap-3 transition-all cursor-pointer border-2 ${
+                activeTab === 'home'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/15'
+                  : 'bg-transparent border-transparent hover:bg-slate-850 text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Info className="w-4.5 h-4.5" />
+              Home
+            </button>
+
             <button
               type="button"
               id="nav-uploader"
@@ -327,10 +353,10 @@ export default function App() {
         <div className="p-6 border-t-2 border-slate-950 bg-slate-950/65 text-center space-y-4">
           <div className="flex flex-col items-center">
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-2">
-              Active Environment
+              Status
             </span>
             <span className="px-3 py-1.5 rounded-xl text-[9px] font-black border-2 uppercase tracking-widest bg-amber-950/50 border-amber-500/20 text-amber-400">
-              Zenodo Production
+              Production Active
             </span>
           </div>
 
@@ -347,18 +373,20 @@ export default function App() {
         <header className="bg-white border-b-2 border-slate-200 px-4 py-4 md:px-8 md:py-5.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm">
           <div>
             <h2 className="font-sans font-black text-slate-900 text-lg md:text-xl tracking-tight uppercase">
+              {activeTab === 'home' && 'PaperPusher Home'}
               {activeTab === 'uploader' && 'AI PDF Uploader'}
-              {activeTab === 'browser' && 'Zenodo Repository Browser'}
+              {activeTab === 'browser' && 'Repository Browser'}
               {activeTab === 'history' && 'Local Upload History'}
-              {activeTab === 'settings' && 'Zenodo Connection Manager'}
+              {activeTab === 'settings' && 'API Access Tokens'}
               {activeTab === 'guide' && 'User Guides & Help'}
             </h2>
             <p className="text-[11px] md:text-xs text-slate-500 font-semibold mt-1">
+              {activeTab === 'home' && 'Welcome to your research dissemination hub.'}
               {activeTab === 'uploader' && 'Upload research papers with instant, smart metadata extraction.'}
-              {activeTab === 'browser' && 'Browse, inspect, manage, and publish your Zenodo depositions.'}
+              {activeTab === 'browser' && 'Browse, inspect, manage, and publish your research repository depositions.'}
               {activeTab === 'history' && 'Locally stored log of deposition uploads processed on this device.'}
-              {activeTab === 'settings' && 'Configure and verify your Personal Access Tokens for secure authentication.'}
-              {activeTab === 'guide' && 'Comprehensive guides on using the ZenUploader application and the Zenodo research platform.'}
+              {activeTab === 'settings' && 'Configure and verify your API Access Tokens for secure authentication.'}
+              {activeTab === 'guide' && 'Comprehensive guides on using the PaperPusher application.'}
             </p>
           </div>
 
@@ -381,6 +409,16 @@ export default function App() {
 
         {/* Tab Panel Renderers */}
         <div className="p-4 md:p-8 max-w-5xl w-full mx-auto flex-1">
+          {activeTab === 'home' && (
+            <Home 
+              setActiveTab={setActiveTab} 
+              tokenConfig={tokenConfig}
+              setTokenConfig={setTokenConfig}
+              validateToken={validateToken}
+              isValidating={isValidating}
+              isValid={isValid}
+            />
+          )}
           {activeTab === 'uploader' && (
             <div className="space-y-6">
               {/* Token warning if not configured */}
@@ -388,9 +426,9 @@ export default function App() {
                 <div className="p-5 bg-indigo-50 border-2 border-indigo-100 rounded-2xl flex items-start gap-3.5 text-xs text-indigo-900 shadow-sm animate-fade-in">
                   <Info className="w-5.5 h-5.5 text-indigo-500 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <span className="font-extrabold text-indigo-950">Before you begin:</span>
                     <p className="opacity-95 leading-relaxed font-semibold">
-                      You need to configure your Zenodo Access Token in the <button onClick={() => setActiveTab('settings')} className="font-black underline text-indigo-700 hover:text-indigo-900 cursor-pointer transition-all">API Settings</button> tab to upload your research papers. Without a token, you can still analyze papers and generate metadata using our Gemini AI.
+                      <span className="font-extrabold text-indigo-950">Before you begin: </span>
+                      You need to configure your Gemini API key, and Zenodo, Figshare, Internet Archive, GitHub, Blogger, Substack, LinkedIn, Facebook, X (Twitter), ResearchGate, Academia.edu, Medium, ORCID, Bluesky, Mastodon, and Reddit Access Tokens in the <button onClick={() => setActiveTab('settings')} className="font-black underline text-indigo-700 hover:text-indigo-900 cursor-pointer transition-all">API Settings</button> tab to upload your research papers and analyze metadata.
                     </p>
                   </div>
                 </div>

@@ -71,9 +71,27 @@ export interface ZenodoDeposition {
 }
 
 export interface TokenConfig {
-  sandboxToken: string;
-  productionToken: string;
-  activeEnv: 'sandbox' | 'production';
+  sandboxToken?: string;
+  productionToken?: string;
+  figshareToken?: string;
+  archiveOrgToken?: string;
+  githubToken?: string;
+  bloggerToken?: string;
+  bloggerBlogId?: string;
+  substackToken?: string;
+  substackPublicationId?: string;
+  linkedinToken?: string;
+  facebookToken?: string;
+  xToken?: string;
+  researchGateToken?: string;
+  academiaEduToken?: string;
+  mediumToken?: string;
+  orcidToken?: string;
+  blueskyToken?: string;
+  mastodonToken?: string;
+  redditToken?: string;
+  redditUsername?: string;
+  activeEnv?: 'sandbox' | 'production';
   geminiApiKey?: string;
 }
 
@@ -109,4 +127,11 @@ export interface ExtractionResult {
   conference_acronym?: string;
   conference_dates?: string;
   conference_place?: string;
+}
+
+declare global {
+  interface Window {
+    gapi: any;
+    google: any;
+  }
 }
