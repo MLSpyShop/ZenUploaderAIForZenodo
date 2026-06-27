@@ -1,0 +1,6 @@
+{
+  "name": "ZenUploader for Zenodo",
+  "description": "An automated full-stack uploader that extracts metadata from research paper PDFs using Gemini and uploads them with files to Zenodo Sandbox or Production.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
